@@ -1,6 +1,6 @@
-// FileSentry - Phase 2
+// FileSentry - Phase 3
 // Purpose: show the title and menu, print the first 16 bytes of a file in hex,
-// and name the real format from those bytes.
+// name the real format, and compare it with the file name extension.
 // Options 2 (folder scan) and 3 (supported formats) come in later phases.
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "rules.h"
 #include "signature.h"
 
 namespace {
@@ -74,7 +75,14 @@ void showFilePreview(const std::string& path) {
     }
 
     // Name the real format from the same bytes. An empty header gives Unknown.
-    std::cout << "Detected : " << formatName(detectFormat(header)) << '\n';
+    const Format detected = detectFormat(header);
+    std::cout << "Detected : " << formatName(detected) << '\n';
+
+    // Compare the real format with the extension. getExtension makes the
+    // extension lowercase, then compareExtension follows the decision order.
+    const std::string ext = getExtension(path);
+    std::cout << "Extension: " << (ext.empty() ? std::string("(none)") : ext)
+              << " -> " << extStatusName(compareExtension(detected, ext)) << '\n';
 }
 
 }  // namespace
