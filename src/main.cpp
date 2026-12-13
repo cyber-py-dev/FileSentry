@@ -1,5 +1,6 @@
-// FileSentry - Phase 1
-// Purpose: show the title and menu, and print the first 16 bytes of a file in hex.
+// FileSentry - Phase 2
+// Purpose: show the title and menu, print the first 16 bytes of a file in hex,
+// and name the real format from those bytes.
 // Options 2 (folder scan) and 3 (supported formats) come in later phases.
 
 #include <cstdint>
@@ -9,6 +10,8 @@
 #include <iostream>
 #include <string>
 #include <vector>
+
+#include "signature.h"
 
 namespace {
 
@@ -23,9 +26,10 @@ void printMenu() {
     std::cout << "Choose an option: ";
 }
 
-// Reads up to 16 bytes from the start of a file and prints them in hex.
+// Reads up to 16 bytes from the start of a file, prints them in hex,
+// and prints the format that the bytes belong to.
 // It only reads; it never runs the file.
-void printFirstBytes(const std::string& path) {
+void showFilePreview(const std::string& path) {
     // A first check gives a clear message for a bad path.
     std::error_code ec;
     if (!std::filesystem::exists(path, ec)) {
@@ -54,21 +58,23 @@ void printFirstBytes(const std::string& path) {
 
     if (header.empty()) {
         std::cout << "The file is empty (0 bytes).\n";
-        return;
+    } else {
+        // Print each byte as two hex digits, for example 25 50 44 46.
+        std::cout << "First " << header.size() << " byte(s) of " << path << ":\n";
+        for (std::size_t i = 0; i < header.size(); ++i) {
+            if (i > 0) {
+                std::cout << ' ';
+            }
+            // A uint8_t prints as a letter, so cast it to unsigned int first.
+            std::cout << std::hex << std::setw(2) << std::setfill('0')
+                      << static_cast<unsigned int>(header[i]);
+        }
+        // Return to normal numbers, so later output is not in hex.
+        std::cout << std::dec << '\n';
     }
 
-    // Print each byte as two hex digits, for example 25 50 44 46.
-    std::cout << "First " << header.size() << " byte(s) of " << path << ":\n";
-    for (std::size_t i = 0; i < header.size(); ++i) {
-        if (i > 0) {
-            std::cout << ' ';
-        }
-        // A uint8_t prints as a letter, so cast it to unsigned int first.
-        std::cout << std::hex << std::setw(2) << std::setfill('0')
-                  << static_cast<unsigned int>(header[i]);
-    }
-    // Return to normal numbers, so later output is not in hex.
-    std::cout << std::dec << '\n';
+    // Name the real format from the same bytes. An empty header gives Unknown.
+    std::cout << "Detected : " << formatName(detectFormat(header)) << '\n';
 }
 
 }  // namespace
@@ -98,7 +104,7 @@ int main() {
             if (!std::getline(std::cin, path)) {
                 break;
             }
-            printFirstBytes(path);
+            showFilePreview(path);
         } else if (line == "2" || line == "3") {
             // These options come in later phases.
             std::cout << "This option is not ready yet.\n";
