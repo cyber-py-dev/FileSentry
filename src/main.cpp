@@ -1,6 +1,6 @@
-// FileSentry - Phase 5
-// Purpose: inspect one file or a whole folder tree, and print the findings.
-// Each file gets a result line; a scan ends with a short summary.
+// FileSentry - Phase 6
+// Purpose: inspect one file or a whole folder tree, print the findings,
+// and save a scan as a timestamped report file.
 
 #include <filesystem>
 #include <iostream>
@@ -8,6 +8,7 @@
 #include <system_error>
 #include <vector>
 
+#include "report.h"
 #include "risk.h"
 #include "rules.h"
 #include "scanner.h"
@@ -25,28 +26,6 @@ void printMenu() {
     std::cout << "3. Show supported formats\n";
     std::cout << "4. Exit\n";
     std::cout << "Choose an option: ";
-}
-
-// Prints the full result for one file, one field per line.
-void printResult(const FileResult& r) {
-    if (r.skipped) {
-        std::cout << "File      : " << r.path << '\n';
-        std::cout << "Status    : SKIPPED (" << r.note << ")\n";
-        return;
-    }
-    if (!r.error.empty()) {
-        std::cout << "File      : " << r.path << '\n';
-        std::cout << "Status    : ERROR (" << r.error << ")\n";
-        return;
-    }
-    std::cout << "File      : " << r.path << '\n';
-    std::cout << "Size      : " << r.size << " bytes\n";
-    std::cout << "Detected  : " << formatName(r.detected) << '\n';
-    std::cout << "Extension : "
-              << (r.extension.empty() ? std::string("(none)") : r.extension)
-              << " -> " << extStatusName(r.extStatus) << '\n';
-    std::cout << "Risk      : " << riskName(r.risk) << '\n';
-    std::cout << "Note      : " << r.note << '\n';
 }
 
 // Prints one short line for a scan result.
@@ -146,6 +125,27 @@ int main() {
                     printScanLine(results[i], i + 1);
                 }
                 printSummary(results);
+
+                // Ask whether to save the findings as a report file.
+                std::cout << "\nSave a report? (y/n): ";
+                std::string answer;
+                if (!std::getline(std::cin, answer)) {
+                    break;
+                }
+                if (answer == "y" || answer == "Y") {
+                    // The report shows a folder target with a trailing slash.
+                    std::string target = folder;
+                    if (!target.empty() && target.back() != '/') {
+                        target += '/';
+                    }
+                    const std::string outPath = defaultReportPath();
+                    if (saveReport(results, target, outPath)) {
+                        std::cout << "Report saved: " << outPath << '\n';
+                    } else {
+                        std::cout << "Error: could not save the report to " << outPath
+                                  << '\n';
+                    }
+                }
             }
         } else if (line == "3") {
             // This option comes in a later phase.
