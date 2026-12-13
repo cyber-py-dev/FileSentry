@@ -1,19 +1,18 @@
-// FileSentry - Phase 4
-// Purpose: show the title and menu, print the first 16 bytes of a file in hex,
-// name the real format, compare it with the extension, and show a risk label.
-// Options 2 (folder scan) and 3 (supported formats) come in later phases.
+// FileSentry - Phase 5
+// Purpose: inspect one file or a whole folder tree, and print the findings.
+// Each file gets a result line; a scan ends with a short summary.
 
-#include <cstdint>
 #include <filesystem>
-#include <fstream>
-#include <iomanip>
 #include <iostream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "risk.h"
 #include "rules.h"
+#include "scanner.h"
 #include "signature.h"
+#include "types.h"
 
 namespace {
 
@@ -28,67 +27,72 @@ void printMenu() {
     std::cout << "Choose an option: ";
 }
 
-// Reads up to 16 bytes from the start of a file, prints them in hex,
-// and prints the format that the bytes belong to.
-// It only reads; it never runs the file.
-void showFilePreview(const std::string& path) {
-    // A first check gives a clear message for a bad path.
-    std::error_code ec;
-    if (!std::filesystem::exists(path, ec)) {
-        std::cout << "Error: file not found: " << path << '\n';
+// Prints the full result for one file, one field per line.
+void printResult(const FileResult& r) {
+    if (r.skipped) {
+        std::cout << "File      : " << r.path << '\n';
+        std::cout << "Status    : SKIPPED (" << r.note << ")\n";
         return;
     }
-    if (!std::filesystem::is_regular_file(path, ec)) {
-        std::cout << "Error: not a regular file: " << path << '\n';
+    if (!r.error.empty()) {
+        std::cout << "File      : " << r.path << '\n';
+        std::cout << "Status    : ERROR (" << r.error << ")\n";
         return;
     }
+    std::cout << "File      : " << r.path << '\n';
+    std::cout << "Size      : " << r.size << " bytes\n";
+    std::cout << "Detected  : " << formatName(r.detected) << '\n';
+    std::cout << "Extension : "
+              << (r.extension.empty() ? std::string("(none)") : r.extension)
+              << " -> " << extStatusName(r.extStatus) << '\n';
+    std::cout << "Risk      : " << riskName(r.risk) << '\n';
+    std::cout << "Note      : " << r.note << '\n';
+}
 
-    // std::ios::binary stops the system from changing line endings.
-    std::ifstream file(path, std::ios::binary);
-    if (!file.is_open()) {
-        std::cout << "Error: cannot open: " << path << '\n';
-        return;
-    }
-
-    // Ask for 16 bytes. A short file gives fewer bytes, not an error.
-    std::vector<std::uint8_t> header(16);
-    file.read(reinterpret_cast<char*>(header.data()),
-              static_cast<std::streamsize>(header.size()));
-
-    // gcount() tells how many bytes were really read. Cut the vector to that size.
-    header.resize(static_cast<std::size_t>(file.gcount()));
-
-    if (header.empty()) {
-        std::cout << "The file is empty (0 bytes).\n";
+// Prints one short line for a scan result.
+void printScanLine(const FileResult& r, std::size_t index) {
+    std::cout << '[' << index << "] " << r.path << " : ";
+    if (r.skipped) {
+        std::cout << "SKIPPED (" << r.note << ")\n";
+    } else if (!r.error.empty()) {
+        std::cout << "ERROR (" << r.error << ")\n";
     } else {
-        // Print each byte as two hex digits, for example 25 50 44 46.
-        std::cout << "First " << header.size() << " byte(s) of " << path << ":\n";
-        for (std::size_t i = 0; i < header.size(); ++i) {
-            if (i > 0) {
-                std::cout << ' ';
-            }
-            // A uint8_t prints as a letter, so cast it to unsigned int first.
-            std::cout << std::hex << std::setw(2) << std::setfill('0')
-                      << static_cast<unsigned int>(header[i]);
+        std::cout << formatName(r.detected) << " | "
+                  << (r.extension.empty() ? std::string("(none)") : r.extension)
+                  << " -> " << extStatusName(r.extStatus) << " | " << riskName(r.risk)
+                  << '\n';
+    }
+}
+
+// Counts the results by group and prints a short summary.
+void printSummary(const std::vector<FileResult>& results) {
+    int low = 0;
+    int medium = 0;
+    int high = 0;
+    int errors = 0;
+    int skipped = 0;
+
+    for (const FileResult& r : results) {
+        if (r.skipped) {
+            ++skipped;
+        } else if (!r.error.empty()) {
+            ++errors;
+        } else if (r.risk == Risk::Low) {
+            ++low;
+        } else if (r.risk == Risk::Medium) {
+            ++medium;
+        } else {
+            ++high;
         }
-        // Return to normal numbers, so later output is not in hex.
-        std::cout << std::dec << '\n';
     }
 
-    // Name the real format from the same bytes. An empty header gives Unknown.
-    const Format detected = detectFormat(header);
-    std::cout << "Detected : " << formatName(detected) << '\n';
-
-    // Compare the real format with the extension. getExtension makes the
-    // extension lowercase, then compareExtension follows the decision order.
-    const std::string ext = getExtension(path);
-    const ExtStatus status = compareExtension(detected, ext);
-    std::cout << "Extension: " << (ext.empty() ? std::string("(none)") : ext)
-              << " -> " << extStatusName(status) << '\n';
-
-    // The risk needs the group that the extension claims to be.
-    const Category claimed = claimedCategoryOf(ext);
-    std::cout << "Risk      : " << riskName(assignRisk(detected, status, claimed)) << '\n';
+    std::cout << "\nSummary\n";
+    std::cout << "    Files  : " << results.size() << '\n';
+    std::cout << "    Low    : " << low << '\n';
+    std::cout << "    Medium : " << medium << '\n';
+    std::cout << "    High   : " << high << '\n';
+    std::cout << "    Errors : " << errors << '\n';
+    std::cout << "    Skipped: " << skipped << " (symbolic links)\n";
 }
 
 }  // namespace
@@ -112,15 +116,39 @@ int main() {
             std::cout << "Goodbye.\n";
             running = false;
         } else if (line == "1") {
-            // Ask for a path, then print its first bytes.
+            // Ask for a path, then inspect that one file.
             std::cout << "Enter the file path: ";
             std::string path;
             if (!std::getline(std::cin, path)) {
                 break;
             }
-            showFilePreview(path);
-        } else if (line == "2" || line == "3") {
-            // These options come in later phases.
+            std::error_code ec;
+            if (!std::filesystem::exists(path, ec)) {
+                std::cout << "Error: file not found: " << path << '\n';
+            } else {
+                printResult(inspectFile(path));
+            }
+        } else if (line == "2") {
+            // Ask for a folder, then inspect every file under it.
+            std::cout << "Enter the folder path: ";
+            std::string folder;
+            if (!std::getline(std::cin, folder)) {
+                break;
+            }
+            std::error_code ec;
+            if (!std::filesystem::exists(folder, ec) ||
+                !std::filesystem::is_directory(folder, ec)) {
+                std::cout << "Error: folder not found: " << folder << '\n';
+            } else {
+                const std::vector<FileResult> results = scanFolder(folder);
+                std::cout << '\n';
+                for (std::size_t i = 0; i < results.size(); ++i) {
+                    printScanLine(results[i], i + 1);
+                }
+                printSummary(results);
+            }
+        } else if (line == "3") {
+            // This option comes in a later phase.
             std::cout << "This option is not ready yet.\n";
         } else {
             // Any other input is a bad choice. Show the menu again.

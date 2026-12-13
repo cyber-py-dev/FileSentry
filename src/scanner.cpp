@@ -1,0 +1,146 @@
+// FileSentry - scanner module (architecture section 5.6).
+
+#include "scanner.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "risk.h"
+#include "rules.h"
+#include "signature.h"
+
+namespace {
+
+// Builds a one-line note for the report.
+std::string makeNote(const FileResult& r) {
+    if (r.risk == Risk::High) {
+        // Say which fake group the executable is wearing.
+        const Category claimed = claimedCategoryOf(r.extension);
+        if (claimed == Category::Document) {
+            return "Executable content under a document extension";
+        }
+        if (claimed == Category::Image) {
+            return "Executable content under an image extension";
+        }
+        if (claimed == Category::Archive) {
+            return "Executable content under an archive extension";
+        }
+        return "Executable content under a non-executable extension";
+    }
+    if (r.extStatus == ExtStatus::ContainerMatch) {
+        return "Container format matches the extension";
+    }
+    if (r.extStatus == ExtStatus::Match) {
+        return "Extension matches the content";
+    }
+    if (r.extStatus == ExtStatus::UnknownSignature) {
+        return "No signature; type cannot be confirmed";
+    }
+    if (r.extStatus == ExtStatus::NoExtension) {
+        return "No extension to compare";
+    }
+    return "Extension does not match the content";
+}
+
+}  // namespace
+
+FileResult inspectFile(const std::string& path) {
+    FileResult r;
+    r.path = path;
+
+    // Step 1: check for a symbolic link FIRST. is_regular_file() would follow
+    // the link and inspect its target, which we must never do.
+    std::error_code ec;
+    if (std::filesystem::is_symlink(std::filesystem::symlink_status(path, ec))) {
+        r.skipped = true;
+        r.note = "symbolic link skipped";
+        return r;
+    }
+
+    // Only regular files are inspected.
+    if (!std::filesystem::is_regular_file(path, ec)) {
+        r.error = "not a regular file";
+        return r;
+    }
+
+    // Step 2: get the size. A stat() error is reported, not fatal.
+    r.size = std::filesystem::file_size(path, ec);
+    if (ec) {
+        r.error = "cannot read the file size";
+        return r;
+    }
+
+    // Step 3: open in binary mode, read-only. On failure (often a permission
+    // problem) the result carries an error and the scan goes on.
+    std::ifstream file(path, std::ios::binary);
+    if (!file.is_open()) {
+        r.error = "cannot open the file";
+        return r;
+    }
+
+    // Step 4: read up to 16 bytes and keep the count that really arrived.
+    std::vector<std::uint8_t> header(16);
+    file.read(reinterpret_cast<char*>(header.data()),
+              static_cast<std::streamsize>(header.size()));
+    header.resize(static_cast<std::size_t>(file.gcount()));
+
+    // Step 5: name the real format. The PE sanity check comes in Phase 7.
+    r.detected = detectFormat(header);
+
+    // Step 6: extension, risk and the note.
+    r.extension = getExtension(path);
+    r.extStatus = compareExtension(r.detected, r.extension);
+    r.risk = assignRisk(r.detected, r.extStatus, claimedCategoryOf(r.extension));
+    r.note = makeNote(r);
+    return r;
+}
+
+std::vector<FileResult> scanFolder(const std::string& folder) {
+    std::vector<FileResult> results;
+
+    // skip_permission_denied keeps an unreadable folder from throwing.
+    // The error_code overload keeps a bad entry from throwing either.
+    std::error_code ec;
+    std::filesystem::recursive_directory_iterator it(
+        folder, std::filesystem::directory_options::skip_permission_denied, ec);
+    const std::filesystem::recursive_directory_iterator end;
+
+    if (ec) {
+        // The folder itself could not be opened.
+        FileResult r;
+        r.path = folder;
+        r.error = "cannot open the folder";
+        results.push_back(r);
+        return results;
+    }
+
+    while (it != end) {
+        const std::filesystem::directory_entry entry = *it;
+
+        // Check the link state FIRST, before any call that follows the link.
+        std::error_code entryEc;
+        if (entry.is_symlink(entryEc)) {
+            // Record it as skipped and do not descend into it.
+            FileResult r;
+            r.path = entry.path().string();
+            r.skipped = true;
+            r.note = "symbolic link skipped";
+            results.push_back(r);
+        } else if (entry.is_regular_file(entryEc)) {
+            // A failure inside inspectFile becomes an error result, not a stop.
+            results.push_back(inspectFile(entry.path().string()));
+        }
+
+        // Move to the next entry. A plain increment error would leave no safe
+        // way to continue, so keep the results found so far and stop.
+        it.increment(ec);
+        if (ec) {
+            break;
+        }
+    }
+    return results;
+}
