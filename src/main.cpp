@@ -1,6 +1,6 @@
-// FileSentry - Phase 3
+// FileSentry - Phase 4
 // Purpose: show the title and menu, print the first 16 bytes of a file in hex,
-// name the real format, and compare it with the file name extension.
+// name the real format, compare it with the extension, and show a risk label.
 // Options 2 (folder scan) and 3 (supported formats) come in later phases.
 
 #include <cstdint>
@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "risk.h"
 #include "rules.h"
 #include "signature.h"
 
@@ -81,8 +82,13 @@ void showFilePreview(const std::string& path) {
     // Compare the real format with the extension. getExtension makes the
     // extension lowercase, then compareExtension follows the decision order.
     const std::string ext = getExtension(path);
+    const ExtStatus status = compareExtension(detected, ext);
     std::cout << "Extension: " << (ext.empty() ? std::string("(none)") : ext)
-              << " -> " << extStatusName(compareExtension(detected, ext)) << '\n';
+              << " -> " << extStatusName(status) << '\n';
+
+    // The risk needs the group that the extension claims to be.
+    const Category claimed = claimedCategoryOf(ext);
+    std::cout << "Risk      : " << riskName(assignRisk(detected, status, claimed)) << '\n';
 }
 
 }  // namespace

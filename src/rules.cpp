@@ -86,6 +86,38 @@ ExtStatus compareExtension(Format detected, const std::string& extension) {
     return ExtStatus::Mismatch;
 }
 
+// Groups that an extension can claim (architecture 5.5).
+// Text and office extensions count as documents, because they have no signature.
+Category claimedCategoryOf(const std::string& extension) {
+    static const std::vector<std::string> documents = {
+        "pdf", "doc",  "docx", "txt", "rtf", "odt", "xls",
+        "xlsx", "ppt", "pptx", "csv", "md",  "tex", "log",
+    };
+    static const std::vector<std::string> images = {
+        "png", "jpg", "jpeg", "gif", "bmp", "tif", "tiff", "webp", "svg", "ico",
+    };
+    static const std::vector<std::string> archives = {
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "jar", "apk", "epub",
+    };
+    static const std::vector<std::string> executables = {
+        "exe", "dll", "sys", "so", "elf", "bin", "com", "scr",
+    };
+
+    if (std::find(documents.begin(), documents.end(), extension) != documents.end()) {
+        return Category::Document;
+    }
+    if (std::find(images.begin(), images.end(), extension) != images.end()) {
+        return Category::Image;
+    }
+    if (std::find(archives.begin(), archives.end(), extension) != archives.end()) {
+        return Category::Archive;
+    }
+    if (std::find(executables.begin(), executables.end(), extension) != executables.end()) {
+        return Category::Executable;
+    }
+    return Category::Unknown;
+}
+
 std::string extStatusName(ExtStatus status) {
     switch (status) {
         case ExtStatus::Match:

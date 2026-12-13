@@ -18,3 +18,7 @@ ExtStatus compareExtension(Format detected, const std::string& extension);
 
 // Gives a short readable label for an extension status, for example "MISMATCH".
 std::string extStatusName(ExtStatus status);
+
+// Tells which group the extension claims to belong to (architecture 5.5).
+// Examples: pdf -> Document, png -> Image, zip -> Archive, exe -> Executable.
+Category claimedCategoryOf(const std::string& extension);
