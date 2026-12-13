@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <fstream>
 
+// Runs the five PE checks, with a bounds check on every read.
 bool checkPE(std::ifstream& file, std::uintmax_t fileSize) {
     // The header read may have set eof or fail. Clear it before seeking.
     file.clear();

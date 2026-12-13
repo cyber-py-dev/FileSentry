@@ -50,6 +50,7 @@ std::string makeNote(const FileResult& r) {
 
 }  // namespace
 
+// Inspects one path and builds its result. Reads only; never runs the file.
 FileResult inspectFile(const std::string& path) {
     FileResult r;
     r.path = path;
@@ -110,6 +111,7 @@ FileResult inspectFile(const std::string& path) {
     return r;
 }
 
+// Walks the folder tree and returns one result per file or link.
 std::vector<FileResult> scanFolder(const std::string& folder) {
     std::vector<FileResult> results;
 

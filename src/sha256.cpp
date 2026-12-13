@@ -145,6 +145,7 @@ struct Sha256 {
 
 }  // namespace
 
+// Opens the file, hashes it in 64 KiB pieces, and returns lowercase hex.
 std::string hashFile(const std::string& path) {
     std::ifstream file(path, std::ios::binary);
     if (!file.is_open()) {

@@ -42,6 +42,7 @@ std::optional<Format> expectedFormat(const std::string& ext) {
 
 }  // namespace
 
+// Returns the lowercase extension without the dot.
 std::string getExtension(const std::string& path) {
     // std::filesystem takes the part after the last dot.
     // For "notes.tar.gz" it gives ".gz"; for "README" it gives "".
@@ -118,6 +119,7 @@ Category claimedCategoryOf(const std::string& extension) {
     return Category::Unknown;
 }
 
+// Gives the display label for an extension status.
 std::string extStatusName(ExtStatus status) {
     switch (status) {
         case ExtStatus::Match:

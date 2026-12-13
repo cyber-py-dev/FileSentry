@@ -66,6 +66,7 @@ void writeResult(std::ostream& out, const FileResult& r, std::size_t index) {
 
 }  // namespace
 
+// Prints one result to the console, one field per line.
 void printResult(const FileResult& r) {
     if (r.skipped) {
         std::cout << "File      : " << r.path << '\n';
@@ -88,6 +89,7 @@ void printResult(const FileResult& r) {
     std::cout << "Note      : " << r.note << '\n';
 }
 
+// Builds the default report path: reports/filesentry_report_YYYYMMDD_HHMMSS.txt.
 std::string defaultReportPath() {
     const std::tm tm = localNow();
     std::ostringstream os;
@@ -95,6 +97,7 @@ std::string defaultReportPath() {
     return os.str();
 }
 
+// Writes the report file and its summary; returns false if it cannot be written.
 bool saveReport(const std::vector<FileResult>& results, const std::string& target,
                 const std::string& outPath) {
     // Create reports/ if it is missing. An existing folder is fine.
