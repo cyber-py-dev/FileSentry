@@ -12,6 +12,7 @@
 #include "pe_check.h"
 #include "risk.h"
 #include "rules.h"
+#include "sha256.h"
 #include "signature.h"
 
 namespace {
@@ -100,9 +101,10 @@ FileResult inspectFile(const std::string& path) {
         }
     }
 
-    // Step 6: extension, risk and the note.
+    // Step 6: extension, hash, risk and the note.
     r.extension = getExtension(path);
     r.extStatus = compareExtension(r.detected, r.extension);
+    r.sha256 = hashFile(path);
     r.risk = assignRisk(r.detected, r.extStatus, claimedCategoryOf(r.extension));
     r.note = makeNote(r);
     return r;

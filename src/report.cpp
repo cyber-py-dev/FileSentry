@@ -57,6 +57,7 @@ void writeResult(std::ostream& out, const FileResult& r, std::size_t index) {
         out << "    Extension : "
             << (r.extension.empty() ? std::string("(none)") : r.extension) << "  -> "
             << extStatusName(r.extStatus) << '\n';
+        out << "    SHA-256   : " << r.sha256 << '\n';
         out << "    Risk      : " << riskName(r.risk) << '\n';
         out << "    Note      : " << r.note << '\n';
     }
@@ -82,6 +83,7 @@ void printResult(const FileResult& r) {
     std::cout << "Extension : "
               << (r.extension.empty() ? std::string("(none)") : r.extension) << " -> "
               << extStatusName(r.extStatus) << '\n';
+    std::cout << "SHA-256   : " << r.sha256 << '\n';
     std::cout << "Risk      : " << riskName(r.risk) << '\n';
     std::cout << "Note      : " << r.note << '\n';
 }
