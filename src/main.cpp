@@ -101,8 +101,12 @@ int main() {
             if (!std::getline(std::cin, path)) {
                 break;
             }
+            // Use symlink_status: it does not follow the link, so a broken
+            // link still reaches inspectFile and is reported as SKIPPED.
             std::error_code ec;
-            if (!std::filesystem::exists(path, ec)) {
+            const std::filesystem::file_status status =
+                std::filesystem::symlink_status(path, ec);
+            if (ec || status.type() == std::filesystem::file_type::not_found) {
                 std::cout << "Error: file not found: " << path << '\n';
             } else {
                 printResult(inspectFile(path));

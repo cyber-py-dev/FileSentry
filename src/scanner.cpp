@@ -133,6 +133,7 @@ std::vector<FileResult> scanFolder(const std::string& folder) {
 
     while (it != end) {
         const std::filesystem::directory_entry entry = *it;
+        const std::string lastPath = entry.path().string();
 
         // Check the link state FIRST, before any call that follows the link.
         std::error_code entryEc;
@@ -148,10 +149,15 @@ std::vector<FileResult> scanFolder(const std::string& folder) {
             results.push_back(inspectFile(entry.path().string()));
         }
 
-        // Move to the next entry. A plain increment error would leave no safe
-        // way to continue, so keep the results found so far and stop.
+        // Move to the next entry. If this fails, the iterator is no longer
+        // valid, so we cannot continue safely. Record the failure and stop;
+        // silently dropping the rest of the tree would hide what happened.
         it.increment(ec);
         if (ec) {
+            FileResult r;
+            r.path = lastPath.empty() ? folder : lastPath;
+            r.error = "scan interrupted: " + ec.message();
+            results.push_back(r);
             break;
         }
     }
