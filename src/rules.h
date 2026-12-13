@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "types.h"
 
@@ -22,3 +23,9 @@ std::string extStatusName(ExtStatus status);
 // Tells which group the extension claims to belong to (architecture 5.5).
 // Examples: pdf -> Document, png -> Image, zip -> Archive, exe -> Executable.
 Category claimedCategoryOf(const std::string& extension);
+
+// Gives every extension in the map that expects this format, in map order.
+std::vector<std::string> extensionsForFormat(Format format);
+
+// Gives the container extensions from the container rule (architecture 5.2).
+std::vector<std::string> containerExtensions();

@@ -14,16 +14,20 @@
 namespace {
 
 // Extensions that are ZIP files inside. They must give ContainerMatch, not Mismatch.
-bool isContainerExtension(const std::string& ext) {
+const std::vector<std::string>& containerExtensionList() {
     static const std::vector<std::string> list = {
         "docx", "xlsx", "pptx", "odt", "ods", "odp", "jar", "apk", "epub",
     };
+    return list;
+}
+
+bool isContainerExtension(const std::string& ext) {
+    const std::vector<std::string>& list = containerExtensionList();
     return std::find(list.begin(), list.end(), ext) != list.end();
 }
 
 // The extension map from architecture 5.2.
-// Returns nothing when the extension is not in the map.
-std::optional<Format> expectedFormat(const std::string& ext) {
+const std::map<std::string, Format>& extensionMap() {
     static const std::map<std::string, Format> map = {
         {"pdf", Format::PDF},      {"png", Format::PNG},
         {"jpg", Format::JPEG},     {"jpeg", Format::JPEG},
@@ -33,8 +37,13 @@ std::optional<Format> expectedFormat(const std::string& ext) {
         {"sys", Format::PE},       {"elf", Format::ELF},
         {"so", Format::ELF},
     };
-    const auto it = map.find(ext);
-    if (it == map.end()) {
+    return map;
+}
+
+// Returns nothing when the extension is not in the map.
+std::optional<Format> expectedFormat(const std::string& ext) {
+    const auto it = extensionMap().find(ext);
+    if (it == extensionMap().end()) {
         return std::nullopt;
     }
     return it->second;
@@ -117,6 +126,22 @@ Category claimedCategoryOf(const std::string& extension) {
         return Category::Executable;
     }
     return Category::Unknown;
+}
+
+// Returns the extensions that the map expects for a format.
+std::vector<std::string> extensionsForFormat(Format format) {
+    std::vector<std::string> result;
+    for (const auto& entry : extensionMap()) {
+        if (entry.second == format) {
+            result.push_back(entry.first);
+        }
+    }
+    return result;
+}
+
+// Returns the container extensions from the container rule.
+std::vector<std::string> containerExtensions() {
+    return containerExtensionList();
 }
 
 // Gives the display label for an extension status.

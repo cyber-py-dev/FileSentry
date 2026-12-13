@@ -5,7 +5,13 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+#include <string>
 #include <vector>
+
+#include "rules.h"
 
 namespace {
 
@@ -108,4 +114,104 @@ Category categoryOf(Format f) {
             return Category::Unknown;
     }
     return Category::Unknown;
+}
+
+namespace {
+
+// Turns magic bytes into spaced uppercase hex, for example "25 50 44 46".
+std::string toHex(const std::vector<std::uint8_t>& bytes) {
+    std::ostringstream out;
+    out << std::uppercase << std::hex << std::setfill('0');
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        if (i > 0) {
+            out << ' ';
+        }
+        out << std::setw(2) << static_cast<int>(bytes[i]);
+    }
+    return out.str();
+}
+
+// Joins strings with a separator.
+std::string join(const std::vector<std::string>& items, const std::string& separator) {
+    std::string result;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (i > 0) {
+            result += separator;
+        }
+        result += items[i];
+    }
+    return result;
+}
+
+}  // namespace
+
+// Prints the supported formats. The order follows architecture 5.1.
+void printSupportedFormats() {
+    static const std::vector<Format> order = {
+        Format::PDF,    Format::PNG,  Format::JPEG, Format::GIF, Format::ZIP,
+        Format::RAR,    Format::SevenZip, Format::PE, Format::ELF,
+    };
+
+    struct Row {
+        std::string name;
+        std::string bytes;
+        std::string extensions;
+    };
+
+    std::vector<Row> rows;
+    for (const Format format : order) {
+        Row row;
+        std::vector<std::string> byteParts;
+
+        // Take the name and every magic-byte variant from the signature table.
+        for (const Signature& sig : signatureTable()) {
+            if (sig.format != format) {
+                continue;
+            }
+            if (row.name.empty()) {
+                row.name = sig.name;
+            }
+            const std::string hex = toHex(sig.bytes);
+            if (std::find(byteParts.begin(), byteParts.end(), hex) == byteParts.end()) {
+                byteParts.push_back(hex);
+            }
+        }
+        if (row.name.empty()) {
+            continue;
+        }
+        row.bytes = join(byteParts, " or ");
+
+        // Take the extensions from the extension map.
+        std::vector<std::string> extensions = extensionsForFormat(format);
+        if (format == Format::ZIP) {
+            // Container formats are ZIP files inside, so they belong to ZIP.
+            const std::vector<std::string> containers = containerExtensions();
+            extensions.insert(extensions.end(), containers.begin(), containers.end());
+        }
+        row.extensions = join(extensions, ", ");
+        rows.push_back(row);
+    }
+
+    // Size the columns to the widest cell, so no value is cut off.
+    std::size_t nameWidth = std::string("Name").size();
+    std::size_t bytesWidth = std::string("Magic bytes (hex)").size();
+    std::size_t extWidth = std::string("Extensions").size();
+    for (const Row& row : rows) {
+        nameWidth = std::max(nameWidth, row.name.size());
+        bytesWidth = std::max(bytesWidth, row.bytes.size());
+        extWidth = std::max(extWidth, row.extensions.size());
+    }
+
+    std::cout << "\nSupported formats\n";
+    std::cout << "=================\n";
+    std::cout << std::left << std::setw(static_cast<int>(nameWidth)) << "Name" << "  "
+              << std::setw(static_cast<int>(bytesWidth)) << "Magic bytes (hex)" << "  "
+              << "Extensions" << '\n';
+    std::cout << std::string(nameWidth, '-') << "  " << std::string(bytesWidth, '-')
+              << "  " << std::string(extWidth, '-') << '\n';
+    for (const Row& row : rows) {
+        std::cout << std::left << std::setw(static_cast<int>(nameWidth)) << row.name << "  "
+                  << std::setw(static_cast<int>(bytesWidth)) << row.bytes << "  "
+                  << row.extensions << '\n';
+    }
 }

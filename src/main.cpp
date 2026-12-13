@@ -148,8 +148,8 @@ int main() {
                 }
             }
         } else if (line == "3") {
-            // This option comes in a later phase.
-            std::cout << "This option is not ready yet.\n";
+            // Show every format that the signature table supports.
+            printSupportedFormats();
         } else {
             // Any other input is a bad choice. Show the menu again.
             std::cout << "Invalid choice. Enter 1, 2, 3 or 4.\n";
