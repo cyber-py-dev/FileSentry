@@ -9,6 +9,7 @@
 #include <system_error>
 #include <vector>
 
+#include "pe_check.h"
 #include "risk.h"
 #include "rules.h"
 #include "signature.h"
@@ -88,8 +89,16 @@ FileResult inspectFile(const std::string& path) {
               static_cast<std::streamsize>(header.size()));
     header.resize(static_cast<std::size_t>(file.gcount()));
 
-    // Step 5: name the real format. The PE sanity check comes in Phase 7.
+    // Step 5: name the real format. "MZ" alone is not proof of a PE file,
+    // so run the header check and demote the result if it fails.
     r.detected = detectFormat(header);
+    if (r.detected == Format::PE) {
+        r.peChecked = true;
+        r.peValid = checkPE(file, r.size);
+        if (!r.peValid) {
+            r.detected = Format::MZ_INVALID_PE;
+        }
+    }
 
     // Step 6: extension, risk and the note.
     r.extension = getExtension(path);
